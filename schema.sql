@@ -1,0 +1,126 @@
+CREATE TABLE IF NOT EXISTS users (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  token_hash TEXT UNIQUE NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS jobs (
+  id         SERIAL PRIMARY KEY,
+  owner_id   UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  owner_name VARCHAR(40)  NOT NULL,
+  trade      VARCHAR(30)  NOT NULL,
+  title      VARCHAR(60)  NOT NULL,
+  city       VARCHAR(40)  NOT NULL,
+  pay        VARCHAR(30)  NOT NULL,
+  hours      VARCHAR(40)  NOT NULL DEFAULT '',
+  phone      VARCHAR(15)  NOT NULL,
+  cond       VARCHAR(400) NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS job_type  VARCHAR(10) NOT NULL DEFAULT 'full';
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS no_exp    BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS meals     BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS housing   BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS insurance BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS status    VARCHAR(8) NOT NULL DEFAULT 'open';
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS views     INT NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS jobs_created_idx ON jobs (created_at DESC);
+CREATE INDEX IF NOT EXISTS jobs_owner_idx   ON jobs (owner_id);
+
+CREATE TABLE IF NOT EXISTS applications (
+  id           SERIAL PRIMARY KEY,
+  job_id       INT  NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  applicant_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name         VARCHAR(40)  NOT NULL,
+  phone        VARCHAR(15)  NOT NULL,
+  msg          VARCHAR(200) NOT NULL DEFAULT '',
+  created_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  UNIQUE (job_id, applicant_id)
+);
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS status VARCHAR(10) NOT NULL DEFAULT 'sent';
+
+CREATE TABLE IF NOT EXISTS workers (
+  user_id   UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  name      VARCHAR(40) NOT NULL,
+  trade     VARCHAR(30) NOT NULL,
+  exp       INT NOT NULL DEFAULT 0,
+  city      VARCHAR(40) NOT NULL,
+  phone     VARCHAR(15) NOT NULL,
+  bio       VARCHAR(300) NOT NULL DEFAULT '',
+  available BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ratings (
+  id      SERIAL PRIMARY KEY,
+  job_id  INT  NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  from_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_id   UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stars   SMALLINT NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  comment VARCHAR(200) NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (job_id, from_id, to_id)
+);
+
+CREATE TABLE IF NOT EXISTS reports (
+  id          SERIAL PRIMARY KEY,
+  reporter_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_type VARCHAR(10) NOT NULL,
+  target_id   VARCHAR(40) NOT NULL,
+  reason      VARCHAR(200) NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ===== تسجيل الدخول بالموبايل =====
+ALTER TABLE users ALTER COLUMN token_hash DROP NOT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(11) UNIQUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS role  VARCHAR(10);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS otps (
+  phone      VARCHAR(11) PRIMARY KEY,
+  code_hash  TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  attempts   INT NOT NULL DEFAULT 0,
+  last_sent  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS photos (
+  user_id    UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  mime       VARCHAR(20) NOT NULL,
+  data       BYTEA NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ===== تسجيل الدخول بجوجل =====
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(120) UNIQUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS name  VARCHAR(60);
+
+-- ===== حساب بالاسم والباسورد =====
+ALTER TABLE users ADD COLUMN IF NOT EXISTS username     VARCHAR(30);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pw_hash      TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS fails        INT NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;
+DROP INDEX IF EXISTS users_username_lower;
+CREATE INDEX IF NOT EXISTS users_username_idx ON users (lower(username));
+
+-- ===== رقم الواتساب للعمال =====
+ALTER TABLE workers ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(15) NOT NULL DEFAULT '';
+
+-- ===== الإشعارات =====
+CREATE TABLE IF NOT EXISTS notifications (
+  id         SERIAL PRIMARY KEY,
+  user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  job_id     INT REFERENCES jobs(id) ON DELETE CASCADE,
+  text       VARCHAR(200) NOT NULL,
+  is_read    BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS notif_user_idx ON notifications (user_id, is_read, created_at DESC);
+
+-- ===== واتساب صاحب الشغل =====
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(15) NOT NULL DEFAULT '';

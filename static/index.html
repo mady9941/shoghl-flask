@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>شغلانة – إيدك معانا</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3e9d2;--ink:#1b1b1b;--card:#fffaf0;--a:#ff5a36;--b:#2563eb;--c:#16a34a;--d:#f5b800;--mut:#6b6254;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1814;--ink:#f3e9d2;--card:#26231d;--mut:#a89f8c}}
+:root[data-theme="dark"]{--bg:#1a1814;--ink:#f3e9d2;--card:#26231d;--mut:#a89f8c}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,Tahoma,sans-serif;background-image:radial-gradient(var(--ink) 1px,transparent 1px);background-size:22px 22px;background-position:0 0}
+body::before{content:"";position:fixed;inset:0;background:var(--bg);opacity:.93;z-index:-1}
+.tick{background:var(--ink);color:var(--bg);overflow:hidden;white-space:nowrap;font-weight:700;padding:6px 0;font-size:14px}
+.tick span{display:inline-block;padding-inline-start:100%;animation:m 28s linear infinite}
+@keyframes m{to{transform:translateX(100%)}}
+header{padding:22px 16px 6px;max-width:980px;margin:auto}
+h1{font-size:clamp(34px,8vw,64px);font-weight:900;margin:0;line-height:1}
+h1 b{background:var(--a);color:#fff;padding:0 10px;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);display:inline-block;transform:rotate(-2deg)}
+header p{color:var(--mut);margin:12px 0 0;font-size:16px}
+nav{max-width:980px;margin:14px auto;padding:0 16px;display:flex;gap:10px;flex-wrap:wrap}
+button,input,select,textarea{font:inherit;color:var(--ink)}
+.tab{border:3px solid var(--ink);background:var(--card);padding:8px 18px;font-weight:900;cursor:pointer;box-shadow:4px 4px 0 var(--ink)}
+.tab.on{background:var(--d);color:#1b1b1b}.tab:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+main{max-width:980px;margin:auto;padding:0 16px 60px}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+input,select,textarea{border:3px solid var(--ink);background:var(--card);padding:9px 12px;width:100%}
+.filters>*{flex:1;min-width:140px;width:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:22px}
+.tk{position:relative;background:var(--card);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);display:flex}
+.tk:nth-child(3n+1){transform:rotate(-.7deg)}.tk:nth-child(3n+2){transform:rotate(.6deg)}
+.stub{width:74px;border-inline-end:3px dashed var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--tc,var(--a));font-size:34px;padding:8px 4px}
+.stub small{font-size:11px;font-weight:900;color:#fff;text-align:center;text-shadow:1px 1px 0 #000}
+.body{padding:12px 14px;flex:1;min-width:0}
+.body h3{margin:0 0 4px;font-size:19px;font-weight:900}
+.meta{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.chip{border:2px solid var(--ink);padding:1px 8px;font-size:13px;font-weight:700}
+.pay{background:var(--d);color:#1b1b1b}
+.cond{color:var(--mut);font-size:14px;margin:6px 0;white-space:pre-wrap}
+.act{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;flex-wrap:wrap}
+.btn{border:3px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:900;padding:6px 14px;cursor:pointer}
+.btn.alt{background:var(--card);color:var(--ink)}.btn.red{background:var(--a);color:#fff}
+.cnt{font-size:13px;color:var(--mut)}
+form{background:var(--card);border:3px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+form label{font-weight:900;font-size:14px;display:flex;flex-direction:column;gap:4px}
+form .full{grid-column:1/-1}
+@media(max-width:560px){form{grid-template-columns:1fr}}
+.empty{text-align:center;padding:50px 10px;border:3px dashed var(--ink);font-weight:700}
+.app{background:var(--bg);border:2px solid var(--ink);padding:6px 10px;margin-top:6px;font-size:14px}
+dialog{border:3px solid var(--ink);background:var(--card);color:var(--ink);box-shadow:8px 8px 0 var(--ink);max-width:420px;width:92%;padding:18px}
+dialog::backdrop{background:#000a}
+#toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--c);color:#fff;border:3px solid var(--ink);padding:8px 18px;font-weight:900;display:none;z-index:9}
+input[type=checkbox]{width:auto;accent-color:var(--a)}
+.chk{flex-direction:row!important;align-items:center;gap:8px!important;font-weight:700!important}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.app b{font-weight:900}.app .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.sm{padding:2px 10px;font-size:13px}
+.closed{opacity:.6}.st{background:var(--c);color:#fff}.nof{display:none}
+nav{overflow-x:auto;flex-wrap:nowrap}.tab{white-space:nowrap}
+.scr{max-width:460px;margin:26px auto;padding:0 16px}
+.c2{border:3px solid var(--ink);box-shadow:8px 8px 0 var(--ink);background:var(--card);padding:20px;display:grid;gap:12px}
+.c2 h2{margin:0;font-weight:900}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.role{border:3px solid var(--ink);background:var(--d);box-shadow:5px 5px 0 var(--ink);padding:18px 8px;font-size:40px;cursor:pointer;display:flex;flex-direction:column;gap:6px;align-items:center;color:#1b1b1b}
+.role:nth-child(2){background:var(--b);color:#fff}.role b{font-size:16px}
+.role:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+body.out nav,body.out main,body.out #top{display:none}body:not(.out) #auth{display:none}
+#top{max-width:980px;margin:6px auto 0;padding:0 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.av{width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid var(--ink);background:var(--card)}
+.pvw{display:flex;align-items:center;gap:12px}.pvw .av{width:84px;height:84px}
+.scr.wide{max-width:940px;display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center}
+.hero h2{font-size:clamp(26px,5vw,40px);font-weight:900;margin:0 0 14px;line-height:1.25}
+.hero ul{padding:0;margin:0;list-style:none;display:grid;gap:10px;font-weight:700}
+.hero li{border:3px solid var(--ink);background:var(--card);padding:10px 12px;box-shadow:4px 4px 0 var(--ink)}
+.c2 label{display:flex;flex-direction:column;gap:4px;font-weight:900;font-size:14px}
+.seg{display:flex;border:3px solid var(--ink)}
+.seg button{flex:1;padding:10px;font-weight:900;border:0;background:var(--card);cursor:pointer;color:var(--ink)}
+.seg .on{background:var(--ink);color:var(--bg)}
+.pwrap{position:relative}.pwrap input{padding-inline-end:44px}
+.pwrap button{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);border:0;background:none;cursor:pointer;font-size:18px}
+.meter{height:8px;border:2px solid var(--ink);background:var(--card)}.meter i{display:block;height:100%;width:0;transition:.25s}
+.err{color:#dc2626;font-weight:700;min-height:20px;font-size:14px}
+.big{padding:12px;font-size:17px}.btn:disabled{opacity:.6;cursor:wait}
+@media(max-width:760px){.scr.wide{grid-template-columns:1fr}}
+.grid>*{min-width:0}.tk{overflow:hidden;min-width:0}.body{min-width:0}
+.tk,.tk .body,.tk .body *,.app,.cond{overflow-wrap:anywhere;word-break:break-word}
+.stub{flex:none;overflow:hidden}.stub small{max-width:100%;word-break:break-all;line-height:1.1}
+.chip{max-width:100%}
+.badge{background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:12px;margin-inline-start:6px}.badge:empty{display:none}
+</style>
+</head>
+<body>
+<div class="tick"><span>🔨 سباك محتاج صنايعي • 🍞 فرن عايز عامل • ✂️ ورشة خياطة • 🌱 فرص تعلّم مهنة بدون خبرة • ⚡ شغل اليوم • كل شغلانة بتبدأ بإعلان واحد •</span></div>
+<header><h1>شغل<b>انة</b></h1><p>صاحب الصنعة يعلن عن اللي محتاجه… والشاب يلاقي شغلانة قريبة منه ويتقدم بضغطة.</p></header>
+<div id="auth" class="scr wide">
+<div class="hero"><h2>شغلك بيبدأ من هنا</h2><ul>
+<li>🏪 صاحب شغل؟ أعلن عن اللي محتاجه في دقيقة</li>
+<li>🧑‍🔧 بتدوّر على شغل؟ اتقدم بضغطة من غير CV</li>
+<li>⭐ تقييمات حقيقية بعد كل شغلانة</li></ul></div>
+<div>
+<div id="s1" class="c2">
+<div class="seg"><button type="button" id="tl" class="on">تسجيل الدخول</button><button type="button" id="tn">حساب جديد</button></div>
+<label>الاسم<input id="un" placeholder="مثال: أحمد السباك" maxlength="30" autocomplete="username"></label>
+<label>الباسورد<div class="pwrap"><input id="pw" type="password" maxlength="128" autocomplete="current-password"><button type="button" id="eye" title="إظهار">👁</button></div></label>
+<div id="rg" hidden>
+<label>تأكيد الباسورد<input id="pw2" type="password" maxlength="128" autocomplete="new-password"></label>
+<div class="meter" style="margin-top:10px"><i id="mt"></i></div>
+<div class="cond" id="mh">8 حروف على الأقل، فيها حروف وأرقام، ومن غير اسمك.</div></div>
+<div class="err" id="aerr"></div>
+<button class="btn red big" id="bgo">دخول</button>
+</div>
+<div id="s3" class="c2" hidden><h2>إنت جاي ليه؟</h2>
+<div class="roles"><button class="role" data-r="seeker">🧑‍🔧<b>بدوّر على شغل</b></button><button class="role" data-r="employer">🏪<b>صاحب عمل</b></button></div></div>
+</div>
+</div>
+<div id="top"></div>
+<nav id="nav"></nav>
+<main>
+<div class="filters" id="flt">
+<input id="q" placeholder="🔎 دوّر بالمهنة أو الكلمة: سباك، نجار، فرن…">
+<input id="fc" placeholder="📍 المدينة أو المحافظة">
+<select id="fy" class="jx"></select>
+<label class="chk jx" style="display:flex;border:3px solid var(--ink);padding:6px 10px;background:var(--card);flex:0 0 auto"><input type="checkbox" id="fn"> 🌱 بدون خبرة</label>
+</div>
+<section id="browse"><div class="grid" id="list"></div></section>
+<section id="daily" hidden><div class="grid" id="dlist"></div></section>
+<section id="workers" hidden><div class="grid" id="wlist"></div></section>
+<section id="post" hidden>
+<form id="f">
+<label>اسم صاحب الشغل<input name="owner" required maxlength="40"></label>
+<label>المهنة<input name="trade" required maxlength="30" placeholder="مثال: سباك، نجار، سواق، فرن…"></label>
+<label class="full">عنوان الإعلان<input name="title" required maxlength="60" placeholder="مثال: محتاج صنايعي سباكة بخبرة سنتين"></label>
+<label>المدينة / المحافظة<input name="city" required maxlength="40"></label>
+<label>الأجر (جنيه)<input name="pay" required maxlength="30" placeholder="مثال: 300 في اليوم"></label>
+<label>نوع الشغل<select name="type" class="ysel"></select></label>
+<label>مواعيد العمل / المدة<input name="hours" maxlength="40" placeholder="من 9 ص إلى 5 م"></label>
+<label>رقم التواصل (للمكالمات)<input name="phone" required inputmode="tel" maxlength="15"></label>
+<label>رقم الواتساب 💬 (للتفاصيل)<input name="whatsapp" required inputmode="tel" maxlength="20" placeholder="01xxxxxxxxx"></label>
+<label class="chk"><input type="checkbox" name="noExp"> 🌱 بدون خبرة (فرصة تعلّم مهنة)</label>
+<label class="chk"><input type="checkbox" name="meals"> 🍽 وجبات</label>
+<label class="chk"><input type="checkbox" name="housing"> 🏠 سكن</label>
+<label class="chk"><input type="checkbox" name="insurance"> 🛡 تأمين</label>
+<label class="full">شروط العمل<textarea name="cond" rows="4" maxlength="400" placeholder="الخبرة، السن، الأمانة، أي شروط تانية… (ممنوع طلب فلوس من المتقدم)"></textarea></label>
+<button class="btn red full" type="submit">📢 انشر الإعلان</button>
+</form>
+</section>
+<section id="mine" hidden><div class="grid" id="mlist"></div></section>
+<section id="apps" hidden><div class="grid" id="alist"></div></section>
+<section id="prof" hidden>
+<form id="pf">
+<div class="full cond">اعمل ملفك علشان أصحاب الشغل يلاقوك، وبعدها هتشوف الشغلانات المعروضة.</div>
+<div class="full pvw"><img class="av" id="pv" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ctext y='8' font-size='8'%3E👤%3C/text%3E%3C/svg%3E">
+<label>📷 صورتك (اختياري)<input type="file" id="ph" accept="image/jpeg,image/png,image/webp"></label></div>
+<label>الاسم<input name="name" required maxlength="40"></label>
+<label>المهنة<input name="trade" required maxlength="30" placeholder="مثال: سباك، نجار، سواق، فرن…"></label>
+<label>سنين الخبرة<input name="exp" type="number" min="0" max="60" value="0"></label>
+<label>المدينة / المحافظة<input name="city" required maxlength="40"></label>
+<label>رقم الموبايل (للمكالمات)<input name="phone" required inputmode="tel" maxlength="15"></label>
+<label>رقم الواتساب 💬 (إجباري)<input name="whatsapp" required inputmode="tel" maxlength="20" placeholder="01xxxxxxxxx"></label>
+<div class="full cond">رقم الواتساب هو اللي أصحاب الشغل هيتواصلوا معاك عليه بزرار «واتساب» في ملفك.</div>
+<label class="chk"><input type="checkbox" name="available" checked> ✅ متاح للشغل دلوقتي</label>
+<label class="full">نبذة عن مهاراتك<textarea name="bio" rows="3" maxlength="300"></textarea></label>
+<button class="btn red full" type="submit">💾 احفظ ملفي</button>
+</form>
+</section>
+</main>
+<dialog id="dlg">
+<form method="dialog" style="all:unset;display:grid;gap:10px">
+<b id="dt" style="font-size:18px"></b>
+<input id="an" placeholder="اسمك" required maxlength="40">
+<input id="ap" placeholder="رقم موبايلك" required inputmode="tel" maxlength="15">
+<textarea id="am" rows="2" placeholder="خبرتك باختصار (اختياري)" maxlength="200"></textarea>
+<div style="display:flex;gap:8px"><button class="btn red" id="send" type="button">إرسال الطلب</button><button class="btn alt" id="cx" type="button">إلغاء</button></div>
+</form>
+</dialog>
+<dialog id="nd"><b style="font-size:18px">🔔 الإشعارات</b><div id="nl" style="display:grid;gap:8px;margin:12px 0"></div><button class="btn alt" id="nx" type="button">قفل</button></dialog>
+<div id="toast"></div>
+<script>
+const KW=[["سباك","🔧","#2563eb"],["كهرب","💡","#f5b800"],["نجار","🪚","#a16207"],["حداد","🔥","#dc2626"],["دهان|نقاش|بوية","🎨","#db2777"],["خبز|فرن|مخبز|حلوي","🍞","#ea580c"],["خياط|ترزي|تفصيل","🧵","#7c3aed"],["ميكانيك|سيارات|عربيات","🚗","#475569"],["بيع|بائع|محل|كاشير","🛒","#16a34a"],["سواق|سائق|توصيل|دليفري","🛵","#0891b2"],["بنا|مبيض|عمار","🧱","#b45309"],["نظاف|تنظيف","🧹","#0d9488"],["مطعم|طباخ|شيف|مطبخ|كافيه","🍳","#c2410c"],["حارس|أمن|امن","💂","#334155"],["مصور|تصوير","📷","#9333ea"]];
+const PAL=["#2563eb","#dc2626","#16a34a","#7c3aed","#ea580c","#0891b2","#db2777","#a16207"];
+function look(t){t=(t||"").trim();for(const [re,ic,col] of KW)if(new RegExp(re).test(t))return[ic,col];let x=0;for(const c of t)x=(x*31+c.charCodeAt(0))>>>0;return["🛠",PAL[x%PAL.length]]}
+const TY={full:"شغل كامل",part:"شغل جزئي",daily:"يومية",temp:"مؤقت",piece:"بالقطعة",training:"تدريب"};
+const QUICK=["daily","temp","piece"];
+const ST={sent:"📤 اتبعت",seen:"👀 اتشاف",interested:"⭐ مهتم بيك",accepted:"✅ مقبول",rejected:"❌ مرفوض"};
+const TABS_ALL=[["browse","🏠 الشغلانات"],["daily","⚡ شغل اليوم"],["workers","🧑‍🔧 عمال متاحين"],["post","➕ أنا صاحب شغل"],["mine","🧾 إعلاناتي"],["apps","💼 طلباتي"],["prof","👤 ملفي"]];
+const $=s=>document.querySelector(s);
+const h=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){if(a==="class")e.className=p[a];else if(a.startsWith("on"))e[a]=p[a];else e.setAttribute(a,p[a])}k.flat().forEach(x=>e.append(x));return e};
+let jobs=[],recv=[],mineApps=[],workers=[],me="",U=null,tabs=[],cur=null,tab="browse",pBlob=null,lphone="";
+function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";setTimeout(()=>t.style.display="none",2400)}
+const opt=(sel,list)=>list.forEach(([v,l])=>sel.append(h("option",{value:v},l)));
+opt($("#fy"),[["","كل الأنواع"],...Object.entries(TY)]);
+document.querySelectorAll(".ysel").forEach(s=>opt(s,Object.entries(TY)));
+function buildNav(){$("#nav").replaceChildren(...TABS_ALL.filter(([id])=>tabs.includes(id)).map(([id,l])=>h("button",{class:"tab","data-t":id,onclick:()=>go(id)},l)));
+$("#top").replaceChildren(h("span",{class:"cnt"},"👤 "+U.name+" • "+(U.role==="seeker"?"باحث عن شغل":"صاحب عمل")),
+U.role==="employer"?h("button",{class:"btn alt sm",id:"bell",onclick:openNotes},"🔔 الإشعارات",h("span",{id:"bc",class:"badge"})):"",
+h("button",{class:"btn alt sm",onclick:()=>showAuth("s3")},"🔄 تبديل الدور"),h("button",{class:"btn alt sm",onclick:logout},"🚪 خروج"))}
+function go(id){tab=id;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.t===id));
+TABS_ALL.forEach(([s])=>$("#"+s).hidden=s!==id);
+$("#flt").style.display=["browse","daily","workers"].includes(id)?"flex":"none";
+document.querySelectorAll(".jx").forEach(e=>e.style.display=id==="workers"?"none":"");
+if(["mine","apps","prof","workers"].includes(id))load();else render()}
+const photoCache={};
+async function photoUrl(id){if(photoCache[id])return photoCache[id];
+try{const t=localStorage.getItem("sh_token");const r=await fetch("/api/photo/"+id,{headers:t?{Authorization:"Bearer "+t}:{}});
+if(!r.ok)return null;const b=await r.blob();const u=URL.createObjectURL(b);photoCache[id]=u;return u}catch(e){return null}}
+const api=async(m,u,b)=>{const t=localStorage.getItem("sh_token");const r=await fetch(u,{method:m,headers:{"Content-Type":"application/json",...(t?{Authorization:"Bearer "+t}:{})},body:b?JSON.stringify(b):undefined});
+const j=await r.json().catch(()=>({}));if(r.status===401&&!u.startsWith("/api/auth/")){showAuth("s1")}if(!r.ok)throw new Error(j.error||r.status);return j};
+async function load(){try{
+if(!U)return;
+if(U.role==="seeker"){[jobs,mineApps]=await Promise.all([api("GET","/api/jobs"),api("GET","/api/my-applications")]);
+if(tab==="prof"&&!$("#pf").dataset.f){const p=await api("GET","/api/profile");Object.entries(p).forEach(([k,v])=>{const e=$("#pf").elements[k];if(e)e.type==="checkbox"?e.checked=v:e.value=v});if(p.photo){const u=await photoUrl(me);if(u)$("#pv").src=u}$("#pf").dataset.f=1}}
+else{[jobs,recv,workers]=await Promise.all([api("GET","/api/jobs"),api("GET","/api/applications"+(tab==="mine"?"?seen=1":"")),api("GET","/api/workers")])}
+render()}catch(e){}}
+const stars=(r,n)=>r?h("span",{class:"chip"},"⭐ "+r+" ("+n+")"):"";
+const rate=async(jobId,toId)=>{const s=+prompt("قيّم من 1 لـ 5 نجوم");if(!(s>=1&&s<=5))return;const c=prompt("تعليق (اختياري)")||"";
+try{await api("POST","/api/ratings",{jobId,toId,stars:s,comment:c});toast("⭐ شكرًا على تقييمك");load()}catch(e){toast(e.message)}};
+const report=async(type,id)=>{const r=prompt("سبب الإبلاغ؟");if(!r)return;try{await api("POST","/api/reports",{type,id:String(id),reason:r});toast("🚩 وصلنا بلاغك")}catch(e){toast(e.message)}};
+const callBtn=(p,cb,cls)=>h("a",{class:"btn "+(cls||"alt")+" sm",href:"tel:"+p.replace(/[^0-9+]/g,""),style:"text-decoration:none",onclick:e=>{cb&&cb();
+if(!matchMedia("(pointer:coarse)").matches){e.preventDefault();if(navigator.clipboard)navigator.clipboard.writeText(p).catch(()=>{});toast("📞 الرقم: "+p+" (اتنسخ)")}}},"📞 اتصل");
+const waBtn=(n,msg,cb)=>h("a",{class:"btn st sm",href:"https://wa.me/"+n+"?text="+encodeURIComponent(msg),target:"_blank",rel:"noopener",style:"text-decoration:none",onclick:()=>cb&&cb()},"💬 واتساب");
+const view=id=>api("POST","/api/jobs/"+id+"/view").catch(()=>{});
+function jobCard(j,mine){
+const [ic,col]=look(j.trade);
+const chips=h("div",{class:"meta"},h("span",{class:"chip pay"},"💰 "+j.pay),h("span",{class:"chip"},TY[j.type]||""),j.hours?h("span",{class:"chip"},"🕘 "+j.hours):"",
+j.noExp?h("span",{class:"chip st"},"🌱 بدون خبرة"):"",j.meals?h("span",{class:"chip"},"🍽 وجبات"):"",j.housing?h("span",{class:"chip"},"🏠 سكن"):"",j.insurance?h("span",{class:"chip"},"🛡 تأمين"):"",
+j.status==="closed"?h("span",{class:"chip"},"🔒 مغلق"):"");
+const body=h("div",{class:"body"},h("h3",{},j.title),h("div",{class:"cond"},"👤 "+j.owner+"  •  📍 "+j.city+" "),stars(j.rating,j.ratingN),chips,j.cond?h("div",{class:"cond"},j.cond):"");
+const act=h("div",{class:"act"});
+if(mine){const mine_apps=recv.filter(a=>a.jobId===j.id);
+act.append(h("span",{class:"cnt"},mine_apps.length+" متقدّم • 👁 "+j.views),
+h("button",{class:"btn alt sm",onclick:async()=>{try{await api("PATCH","/api/jobs/"+j.id+"/status",{status:j.status==="open"?"closed":"open"});load()}catch(e){toast(e.message)}}},j.status==="open"?"✅ لقيت عامل":"🔓 افتح تاني"),
+h("button",{class:"btn alt sm",onclick:async()=>{if(confirm("حذف الإعلان؟")){try{await api("DELETE","/api/jobs/"+j.id);load()}catch(e){toast("تعذر الحذف")}}}},"🗑"));
+mine_apps.forEach(a=>{const r=h("div",{class:"row"});
+[["interested","⭐ مهتم"],["accepted","✅ قبول"],["rejected","❌ رفض"]].forEach(([s,l])=>r.append(h("button",{class:"btn alt sm",onclick:async()=>{try{await api("PATCH","/api/applications/"+a.id,{status:s});load()}catch(e){toast(e.message)}}},l)));
+if(a.status==="accepted"&&!a.rated)r.append(h("button",{class:"btn sm",onclick:()=>rate(a.jobId,a.applicantId)},"⭐ قيّم العامل"));
+body.append(h("div",{class:"app"},h("b",{},a.name),"  📞 "+a.phone+"  ",h("span",{class:"chip"},ST[a.status]),a.msg?h("div",{},a.msg):"",r))})}
+else act.append(callBtn(j.phone,()=>view(j.id)),j.whatsapp?waBtn(j.whatsapp,"السلام عليكم، شفت إعلان «"+j.title+"» في شغلانة وعايز أعرف تفاصيل أكتر عن الشغل.",()=>view(j.id)):"",
+h("button",{class:"btn red sm",onclick:()=>{cur=j;view(j.id);$("#dt").textContent="تقدّم لـ: "+j.title;$("#dlg").showModal()}},"أنا عايز الشغلانة"),
+h("button",{class:"btn alt sm",title:"إبلاغ",onclick:()=>report("job",j.id)},"🚩"));
+body.append(act);
+return h("div",{class:"tk"+(j.status==="closed"?" closed":""),style:"--tc:"+col},h("div",{class:"stub"},ic,h("small",{},j.trade)),body)}
+function workerCard(w){const [ic,col]=look(w.trade);
+return h("div",{class:"tk",style:"--tc:"+col},h("div",{class:"stub"},w.photo?h("img",{class:"av",id:"av-"+w.id}):ic,h("small",{},w.trade)),
+h("div",{class:"body"},h("h3",{},w.name),h("div",{class:"cond"},"📍 "+w.city+"  •  🛠 خبرة "+w.exp+" سنة"),stars(w.rating,w.ratingN),w.bio?h("div",{class:"cond"},w.bio):"",
+h("div",{class:"act"},h("span",{class:"chip st"},"✅ متاح"),callBtn(w.phone,null,"red"),w.whatsapp?waBtn(w.whatsapp,"السلام عليكم "+w.name+"، شفت إعلانك في شغلانة ("+w.trade+") وعايز أتواصل معاك بخصوص شغل."):"",
+h("button",{class:"btn alt sm",onclick:()=>report("worker",w.id)},"🚩"))))}
+function appCard(a){const [ic,col]=look(a.trade);
+const act=h("div",{class:"act"},h("span",{class:"chip"},ST[a.status]));
+if(a.status==="accepted"){act.append(h("a",{class:"btn red sm",href:"tel:"+a.phone,style:"text-decoration:none"},"📞 "+a.phone));if(!a.rated)act.append(h("button",{class:"btn sm",onclick:()=>rate(a.jobId,a.ownerId)},"⭐ قيّم صاحب الشغل"))}
+return h("div",{class:"tk",style:"--tc:"+col},h("div",{class:"stub"},ic,h("small",{},a.trade)),h("div",{class:"body"},h("h3",{},a.title),h("div",{class:"cond"},"👤 "+a.owner),act))}
+const empty=m=>h("div",{class:"empty",style:"grid-column:1/-1"},m);
+function filt(list,quick){const q=$("#q").value.trim(),c=$("#fc").value.trim(),y=$("#fy").value,n=$("#fn").checked;
+return list.filter(j=>(!c||j.city.includes(c))&&(!q||(j.title+j.owner+j.cond+j.trade).includes(q))&&(!y||j.type===y)&&(!n||j.noExp)&&(!quick||QUICK.includes(j.type)))}
+function render(){
+const fill=(sel,items,msg)=>$(sel).replaceChildren(...(items.length?items:[empty(msg)]));
+if(tab==="browse")fill("#list",filt(jobs.filter(j=>j.status==="open"),false).map(j=>jobCard(j,false)),"مفيش إعلانات بالشكل ده لسه 🙂 جرّب تغيّر البحث أو انشر أول إعلان");
+if(tab==="daily")fill("#dlist",filt(jobs.filter(j=>j.status==="open"),true).map(j=>jobCard(j,false)),"مفيش شغل يومي دلوقتي ⚡");
+if(tab==="workers"){const q=$("#q").value.trim(),c=$("#fc").value.trim();
+fill("#wlist",workers.filter(w=>(!c||w.city.includes(c))&&(!q||(w.name+w.bio+w.trade).includes(q))).map(workerCard),"مفيش عمال متاحين بالشكل ده لسه");
+workers.filter(w=>w.photo).forEach(async w=>{const u=await photoUrl(w.id);const el=$("#av-"+w.id);if(u&&el)el.src=u})}
+if(tab==="mine")fill("#mlist",jobs.filter(j=>j.ownerId===me).map(j=>jobCard(j,true)),"لسه منشرتش إعلانات");
+if(tab==="apps")fill("#alist",mineApps.map(appCard),"لسه متقدمتش على أي شغلانة")}
+["q","fc","fy","fn"].forEach(i=>$("#"+i).oninput=render);
+$("#cx").onclick=()=>$("#dlg").close();
+$("#send").onclick=async()=>{const n=$("#an").value.trim(),p=$("#ap").value.trim();if(!n||!p)return toast("اكتب اسمك ورقمك");
+try{await api("POST","/api/jobs/"+cur.id+"/apply",{name:n,phone:p,msg:$("#am").value.trim()});$("#dlg").close();toast("✅ طلبك وصل — تابعه من «طلباتي»")}catch(e){toast(e.message)}};
+const body=f=>{const d={};new FormData(f).forEach((v,k)=>d[k]=v);f.querySelectorAll("[type=checkbox]").forEach(c=>d[c.name]=c.checked);return d};
+$("#f").onsubmit=async e=>{e.preventDefault();try{await api("POST","/api/jobs",body(e.target));e.target.reset();toast("📢 الإعلان اتنشر");await load();fillPhone();go("mine")}catch(x){toast(x.message)}};
+$("#pf").onsubmit=async e=>{e.preventDefault();try{await api("PUT","/api/profile",body(e.target));
+if(pBlob){const fd=new FormData();fd.append("photo",pBlob,"p.jpg");const r=await fetch("/api/profile/photo",{method:"POST",headers:{Authorization:"Bearer "+localStorage.getItem("sh_token")},body:fd});
+if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||"تعذر رفع الصورة");pBlob=null}
+U=await api("GET","/api/me");toast("💾 اتحفظ ملفك");if(tabs.length===1)enter();else load()}catch(x){toast(x.message)}};
+$("#ph").onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{const r=Math.min(1,400/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=img.width*r;c.height=img.height*r;
+c.getContext("2d").drawImage(img,0,0,c.width,c.height);c.toBlob(b=>{pBlob=b;$("#pv").src=URL.createObjectURL(b)},"image/jpeg",.82)};img.src=URL.createObjectURL(f)};
+
+{const jf=$("#f");jf.elements.phone.onblur=()=>{if(!jf.elements.whatsapp.value)jf.elements.whatsapp.value=jf.elements.phone.value}}
+{const pf=$("#pf");pf.elements.phone.onblur=()=>{if(!pf.elements.whatsapp.value)pf.elements.whatsapp.value=pf.elements.phone.value}}
+let seenN=-1,NOTES=[];
+async function pollNotes(){if(!U||U.role!=="employer")return;try{const r=await api("GET","/api/notifications");NOTES=r.items;
+const b=$("#bc");if(b)b.textContent=r.unread||"";
+if(seenN>=0&&r.unread>seenN){const n=r.items.find(x=>!x.read);if(n){toast("🔔 "+n.text);if(window.Notification&&Notification.permission==="granted")new Notification("شغلانة",{body:n.text})}if(tab==="mine")load()}
+seenN=r.unread}catch(e){}}
+async function openNotes(){$("#nl").replaceChildren(...(NOTES.length?NOTES.map(n=>h("div",{class:"app"},(n.read?"":"🔴 ")+n.text)):[h("div",{class:"cond"},"مفيش إشعارات لسه")]));
+$("#nd").showModal();if(window.Notification&&Notification.permission==="default")Notification.requestPermission();
+try{await api("POST","/api/notifications/read");seenN=0;const b=$("#bc");if(b)b.textContent=""}catch(e){}}
+$("#nx").onclick=()=>$("#nd").close();
+function fillPhone(){document.querySelectorAll('[name=owner],#pf [name=name],#an').forEach(e=>{if(!e.value&&U&&U.name)e.value=U.name})}
+function showAuth(step){document.body.classList.add("out");["s1","s3"].forEach(x=>$("#"+x).hidden=x!==step)}
+function enter(){me=U.id;if(!U.role)return showAuth("s3");
+document.body.classList.remove("out");
+tabs=U.role==="seeker"?(U.hasProfile?["browse","daily","apps","prof"]:["prof"]):["post","workers","mine"];
+buildNav();fillPhone();go(tabs[0]);load();seenN=-1;pollNotes()}
+async function logout(){try{await api("POST","/api/auth/logout")}catch(e){}try{localStorage.removeItem("sh_token")}catch(e){}U=null;showAuth("s1")}
+let mode="login";
+const aerr=m=>$("#aerr").textContent=m||"";
+function pwScore(p){let s=0;if(p.length>=8)s++;if(p.length>=12)s++;if(/[A-Za-z\u0600-\u06FF]/.test(p)&&/\d/.test(p))s++;if(/[A-Z]/.test(p)&&/[a-z]/.test(p)||/[^\w\s\u0600-\u06FF]/.test(p))s++;return s}
+function pwIssue(p,u){if(p.length<8)return"الباسورد 8 حروف على الأقل";if(!/[A-Za-z\u0600-\u06FF]/.test(p)||!/\d/.test(p))return"لازم الباسورد فيه حروف وأرقام";
+if(u.length>=4&&p.toLowerCase().replace(/ /g,"").includes(u.toLowerCase().replace(/ /g,"")))return"الباسورد مينفعش يحتوي على اسمك";return""}
+function setMode(m){mode=m;$("#tl").classList.toggle("on",m==="login");$("#tn").classList.toggle("on",m==="register");$("#rg").hidden=m==="login";
+$("#bgo").textContent=m==="login"?"دخول":"إنشاء الحساب";$("#pw").autocomplete=m==="login"?"current-password":"new-password";aerr()}
+$("#tl").onclick=()=>setMode("login");$("#tn").onclick=()=>setMode("register");
+$("#eye").onclick=()=>{const t=$("#pw").type==="password";$("#pw").type=$("#pw2").type=t?"text":"password"};
+$("#pw").oninput=()=>{const s=pwScore($("#pw").value);$("#mt").style.width=s*25+"%";$("#mt").style.background=["#dc2626","#dc2626","#f5b800","#16a34a","#16a34a"][s]};
+async function doAuth(){const u=$("#un").value.trim(),p=$("#pw").value;aerr();
+if(u.length<3)return aerr("اكتب اسمك (3 حروف على الأقل)");
+if(!p)return aerr("اكتب الباسورد");
+if(mode==="register"){const e=pwIssue(p,u);if(e)return aerr(e);if(p!==$("#pw2").value)return aerr("الباسورد وتأكيده مش متطابقين")}
+const b=$("#bgo");b.disabled=true;
+try{const x=await api("POST","/api/auth/"+(mode==="login"?"login":"register"),{username:u,password:p});localStorage.setItem("sh_token",x.token);
+$("#pw").value=$("#pw2").value="";U=await api("GET","/api/me");enter()}catch(e){aerr(e.message)}finally{b.disabled=false}}
+$("#bgo").onclick=doAuth;["un","pw","pw2"].forEach(i=>$("#"+i).onkeydown=e=>{if(e.key==="Enter")doAuth()});
+document.querySelectorAll(".role").forEach(b=>b.onclick=async()=>{try{await api("PUT","/api/role",{role:b.dataset.r});U=await api("GET","/api/me");$("#pf").dataset.f="";enter()}catch(e){toast(e.message)}});
+(async()=>{showAuth("s1");try{if(localStorage.getItem("sh_token")){U=await api("GET","/api/me");enter()}}catch(e){}setInterval(load,20000);setInterval(pollNotes,10000)})();
+</script>
+</body>
+</html>
