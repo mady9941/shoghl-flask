@@ -1,0 +1,115 @@
+-- ===== قاعدة بيانات MySQL (نسخة PythonAnywhere) =====
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS users (
+  id         CHAR(36) PRIMARY KEY,
+  username   VARCHAR(30),
+  pw_hash    VARCHAR(255),
+  fails      INT NOT NULL DEFAULT 0,
+  locked_until DATETIME NULL,
+  role       VARCHAR(10),
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX users_username_idx (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash CHAR(64) PRIMARY KEY,
+  user_id    CHAR(36) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS jobs (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  owner_id   CHAR(36) NOT NULL,
+  owner_name VARCHAR(40)  NOT NULL,
+  trade      VARCHAR(30)  NOT NULL,
+  title      VARCHAR(60)  NOT NULL,
+  city       VARCHAR(40)  NOT NULL,
+  pay        VARCHAR(30)  NOT NULL,
+  hours      VARCHAR(40)  NOT NULL DEFAULT '',
+  phone      VARCHAR(15)  NOT NULL,
+  whatsapp   VARCHAR(15)  NOT NULL DEFAULT '',
+  cond       VARCHAR(400) NOT NULL DEFAULT '',
+  job_type   VARCHAR(10) NOT NULL DEFAULT 'full',
+  no_exp     BOOLEAN NOT NULL DEFAULT FALSE,
+  meals      BOOLEAN NOT NULL DEFAULT FALSE,
+  housing    BOOLEAN NOT NULL DEFAULT FALSE,
+  insurance  BOOLEAN NOT NULL DEFAULT FALSE,
+  status     VARCHAR(8) NOT NULL DEFAULT 'open',
+  views      INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX (created_at), INDEX (owner_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS applications (
+  id           INT AUTO_INCREMENT PRIMARY KEY,
+  job_id       INT NOT NULL,
+  applicant_id CHAR(36) NOT NULL,
+  name         VARCHAR(40)  NOT NULL,
+  phone        VARCHAR(15)  NOT NULL,
+  msg          VARCHAR(200) NOT NULL DEFAULT '',
+  status       VARCHAR(10) NOT NULL DEFAULT 'sent',
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_job_applicant (job_id, applicant_id),
+  FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
+  FOREIGN KEY (applicant_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS workers (
+  user_id   CHAR(36) PRIMARY KEY,
+  name      VARCHAR(40) NOT NULL,
+  trade     VARCHAR(30) NOT NULL,
+  exp       INT NOT NULL DEFAULT 0,
+  city      VARCHAR(40) NOT NULL,
+  phone     VARCHAR(15) NOT NULL,
+  whatsapp  VARCHAR(15) NOT NULL DEFAULT '',
+  bio       VARCHAR(300) NOT NULL DEFAULT '',
+  available BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS ratings (
+  id      INT AUTO_INCREMENT PRIMARY KEY,
+  job_id  INT NOT NULL,
+  from_id CHAR(36) NOT NULL,
+  to_id   CHAR(36) NOT NULL,
+  stars   TINYINT NOT NULL,
+  comment VARCHAR(200) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_rating (job_id, from_id, to_id),
+  FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
+  FOREIGN KEY (from_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (to_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS reports (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  reporter_id CHAR(36) NOT NULL,
+  target_type VARCHAR(10) NOT NULL,
+  target_id   VARCHAR(40) NOT NULL,
+  reason      VARCHAR(200) NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  user_id    CHAR(36) NOT NULL,
+  job_id     INT,
+  text       VARCHAR(200) NOT NULL,
+  is_read    BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX (user_id, is_read)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS photos (
+  user_id    CHAR(36) PRIMARY KEY,
+  mime       VARCHAR(20) NOT NULL,
+  data       LONGBLOB NOT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

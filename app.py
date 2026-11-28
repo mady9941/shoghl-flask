@@ -1,14 +1,14 @@
-import os, re, time, hmac, hashlib, secrets
+import os, re, time, uuid, hmac, hashlib, secrets
 from contextlib import contextmanager
+from decimal import Decimal
 from functools import wraps
 
-import psycopg2
+import pymysql
+import pymysql.cursors
+import pymysql.err
 import werkzeug.exceptions
-import psycopg2.pool
-import psycopg2.errors
 from werkzeug.security import generate_password_hash, check_password_hash
-from psycopg2 import sql
-from psycopg2.extras import RealDictCursor
+
 _ENV = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
 try:
     from dotenv import load_dotenv
@@ -17,82 +17,78 @@ except ImportError:
     print("⚠️ مكتبة python-dotenv غير مثبتة: pip install -r requirements.txt")
 
 from flask import Flask, request, jsonify, g, send_from_directory, Response
+from flask.json.provider import DefaultJSONProvider
+
+
+class CustomJSONProvider(DefaultJSONProvider):
+    """MySQL بيرجع متوسط التقييم كـ Decimal، وده مش قابل للتحويل لـ JSON افتراضيًا."""
+
+    @staticmethod
+    def default(o):
+        if isinstance(o, Decimal):
+            return float(o)
+        return DefaultJSONProvider.default(o)
+
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
+app.json = CustomJSONProvider(app)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # حد أقصى لحجم الطلب
 
-# ---------------- إعدادات الداتا بيز ----------------
+# ---------------- إعدادات الداتا بيز (MySQL على PythonAnywhere) ----------------
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB = dict(
-    host=os.getenv("DB_HOST", "localhost"),
-    port=int(os.getenv("DB_PORT", "5432")),
-    dbname=os.getenv("DB_NAME", "shoghl"),
-    user=os.getenv("DB_USER", "postgres"),
-    password=os.getenv("DB_PASSWORD", "2082006"),
+MYSQL = dict(
+    host=os.getenv("MYSQL_HOST", "localhost"),
+    user=os.getenv("MYSQL_USER", "root"),
+    password=os.getenv("MYSQL_PASSWORD", "2082006"),
+    database=os.getenv("MYSQL_DB", "shoghl"),
+    port=int(os.getenv("MYSQL_PORT", "3306")),
 )
-DATABASE_URL = os.getenv("DATABASE_URL")  # على الاستضافة (Neon / Render / Supabase)
 
 
-def ensure_database():
-    """ينشئ قاعدة البيانات لو مش موجودة (محليًا فقط)."""
-    if DATABASE_URL:
-        return
-    conn = psycopg2.connect(**{**DB, "dbname": "postgres"})
-    conn.autocommit = True
+def get_conn():
+    return pymysql.connect(charset="utf8mb4", cursorclass=pymysql.cursors.DictCursor,
+                            autocommit=False, **MYSQL)
+
+
+def init_db():
+    """ينشئ الجداول من schema_mysql.sql (آمن لو اتشغل أكتر من مرة)."""
+    with open(os.path.join(BASE_DIR, "schema_mysql.sql"), encoding="utf-8") as f:
+        schema = f.read()
+    conn = get_conn()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT 1 FROM pg_database WHERE datname=%s", (DB["dbname"],))
-            if not cur.fetchone():
-                cur.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(DB["dbname"])))
-                print(f"تم إنشاء قاعدة البيانات {DB['dbname']}")
+            for stmt in schema.split(";"):
+                stmt = stmt.strip()
+                if stmt and not stmt.startswith("--"):
+                    cur.execute(stmt)
+        conn.commit()
     finally:
         conn.close()
 
 
-def make_pool():
-    if DATABASE_URL:
-        return psycopg2.pool.ThreadedConnectionPool(1, 10, DATABASE_URL)
-    return psycopg2.pool.ThreadedConnectionPool(1, 10, **DB)
-
-
-def init_db():
-    """ينشئ الجداول من schema.sql (آمن لو اتشغل أكتر من مرة)."""
-    with open(os.path.join(BASE_DIR, "schema.sql"), encoding="utf-8") as f:
-        schema = f.read()
-    conn = pool.getconn()
-    try:
-        with conn.cursor() as cur:
-            cur.execute(schema)
-        conn.commit()
-    finally:
-        pool.putconn(conn)
-
-
 try:
-    ensure_database()
-    pool = make_pool()
     init_db()
     print("✅ تم الاتصال بالداتا بيز وتجهيز الجداول")
-except psycopg2.OperationalError as e:
+except pymysql.err.OperationalError as e:
     raise SystemExit(
-        "❌ تعذر الاتصال بـ PostgreSQL. راجع إعدادات ملف .env "
-        "(DB_USER / DB_PASSWORD / DB_HOST) وتأكد إن PostgreSQL شغّال.\n" + str(e)
+        "❌ تعذر الاتصال بـ MySQL. راجع إعدادات ملف .env "
+        "(MYSQL_HOST / MYSQL_USER / MYSQL_PASSWORD / MYSQL_DB).\n" + str(e)
     )
 # ----------------------------------------------------
 
 
 @contextmanager
 def db():
-    conn = pool.getconn()
+    conn = get_conn()
     try:
-        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+        with conn.cursor() as cur:
             yield cur
         conn.commit()
     except Exception:
         conn.rollback()
         raise
     finally:
-        pool.putconn(conn)
+        conn.close()
 
 
 def hash_token(t):
@@ -107,9 +103,9 @@ def auth(role=None):
             if not h.startswith("Bearer "):
                 return jsonify(error="سجّل دخولك الأول"), 401
             with db() as cur:
-                cur.execute("""SELECT u.id::text AS id, u.role, u.username FROM sessions s
+                cur.execute("""SELECT u.id AS id, u.role, u.username FROM sessions s
                                JOIN users u ON u.id=s.user_id
-                               WHERE s.token_hash=%s AND s.expires_at>now()""", (hash_token(h[7:]),))
+                               WHERE s.token_hash=%s AND s.expires_at > NOW()""", (hash_token(h[7:]),))
                 u = cur.fetchone()
             if not u:
                 return jsonify(error="سجّل دخولك الأول"), 401
@@ -187,7 +183,7 @@ def index():
 
 def new_session(cur, uid):
     token = secrets.token_urlsafe(32)
-    cur.execute("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (%s,%s, now()+interval '30 days')",
+    cur.execute("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (%s,%s, NOW() + INTERVAL 30 DAY)",
                 (hash_token(token), uid))
     return token
 
@@ -231,7 +227,7 @@ def check_password(pw, username):
 
 _hits = {}
 _user_hits = {}
-TRUST_PROXY = os.getenv("TRUST_PROXY", "0") == "1"  # فعّلها بس لو السيرفر فعلًا وراء Proxy موثوق (Render/Nginx) بيضبط الهيدر ده بنفسه
+TRUST_PROXY = os.getenv("TRUST_PROXY", "0") == "1"  # فعّلها بس لو السيرفر فعلًا وراء Proxy موثوق بيضبط الهيدر ده بنفسه
 
 
 def client_ip():
@@ -292,12 +288,13 @@ def auth_register():
     username, password = read_credentials()
     with db() as cur:
         # الأسماء ممكن تتكرر، بس مينفعش نفس الاسم + نفس الباسورد (علشان الدخول ميتلخبطش)
-        cur.execute("SELECT pw_hash FROM users WHERE lower(username)=lower(%s) LIMIT 20", (username,))
+        cur.execute("SELECT pw_hash FROM users WHERE LOWER(username)=LOWER(%s) LIMIT 20", (username,))
         if any(r["pw_hash"] and check_password_hash(r["pw_hash"], password) for r in cur.fetchall()):
             return jsonify(error="الباسورد ده مش متاح مع الاسم ده، اختار باسورد تاني"), 409
-        cur.execute("INSERT INTO users (username, pw_hash) VALUES (%s,%s) RETURNING id::text AS id",
-                    (username, generate_password_hash(password, method="scrypt")))
-        token = new_session(cur, cur.fetchone()["id"])
+        uid = str(uuid.uuid4())
+        cur.execute("INSERT INTO users (id, username, pw_hash) VALUES (%s,%s,%s)",
+                    (uid, username, generate_password_hash(password, method="scrypt")))
+        token = new_session(cur, uid)
     return jsonify(token=token), 201
 
 
@@ -309,8 +306,8 @@ def auth_login():
     username = " ".join(str(d.get("username", "")).split())
     password = str(d.get("password", ""))
     with db() as cur:
-        cur.execute("""SELECT id::text AS id, pw_hash, COALESCE(locked_until > now(), false) AS locked
-                       FROM users WHERE lower(username)=lower(%s)
+        cur.execute("""SELECT id, pw_hash, (locked_until IS NOT NULL AND locked_until > NOW()) AS locked
+                       FROM users WHERE LOWER(username)=LOWER(%s)
                        ORDER BY created_at LIMIT 20 FOR UPDATE""", (username,))
         rows = cur.fetchall()
         if any(r["locked"] for r in rows):
@@ -318,10 +315,12 @@ def auth_login():
         match = next((r for r in rows if r["pw_hash"] and check_password_hash(r["pw_hash"], password)), None)
         if not match:
             if rows:
-                cur.execute("""UPDATE users SET
-                               locked_until=CASE WHEN fails+1>=5 THEN now()+interval '5 minutes' ELSE locked_until END,
-                               fails=CASE WHEN fails+1>=5 THEN 0 ELSE fails+1 END
-                               WHERE id = ANY(%s::uuid[])""", ([r["id"] for r in rows],))
+                ids = [r["id"] for r in rows]
+                placeholders = ",".join(["%s"] * len(ids))
+                cur.execute(f"""UPDATE users SET
+                               locked_until = CASE WHEN fails+1>=5 THEN NOW() + INTERVAL 5 MINUTE ELSE locked_until END,
+                               fails = CASE WHEN fails+1>=5 THEN 0 ELSE fails+1 END
+                               WHERE id IN ({placeholders})""", ids)
             return jsonify(error="الاسم أو الباسورد غلط"), 401
         cur.execute("UPDATE users SET fails=0, locked_until=NULL WHERE id=%s", (match["id"],))
         token = new_session(cur, match["id"])
@@ -342,7 +341,7 @@ def logout():
 def me():
     with db() as cur:
         cur.execute("SELECT EXISTS(SELECT 1 FROM workers WHERE user_id=%s) AS p", (g.uid,))
-        has = cur.fetchone()["p"]
+        has = bool(cur.fetchone()["p"])
     return jsonify(id=g.uid, name=g.username, role=g.role, hasProfile=has)
 
 
@@ -361,16 +360,15 @@ def set_role():
 @app.get("/api/jobs")
 @auth()
 def list_jobs():
-    uid = g.uid
     with db() as cur:
         cur.execute("""
-            SELECT j.id, j.owner_id::text AS "ownerId", j.owner_name AS owner, j.trade, j.title,
+            SELECT j.id, j.owner_id AS ownerId, j.owner_name AS owner, j.trade, j.title,
                    j.city, j.pay, j.hours, j.phone, j.cond, j.job_type AS type,
-                   j.no_exp AS "noExp", j.meals, j.housing, j.insurance, j.status, j.views, j.whatsapp,
-                   (SELECT ROUND(AVG(stars)::numeric,1)::float FROM ratings r WHERE r.to_id=j.owner_id) AS rating,
-                   (SELECT COUNT(*) FROM ratings r WHERE r.to_id=j.owner_id) AS "ratingN"
+                   j.no_exp AS noExp, j.meals, j.housing, j.insurance, j.status, j.views, j.whatsapp,
+                   (SELECT ROUND(AVG(stars),1) FROM ratings r WHERE r.to_id=j.owner_id) AS rating,
+                   (SELECT COUNT(*) FROM ratings r WHERE r.to_id=j.owner_id) AS ratingN
             FROM jobs j WHERE j.status='open' OR j.owner_id=%s
-            ORDER BY j.created_at DESC LIMIT 300""", (uid,))
+            ORDER BY j.created_at DESC LIMIT 300""", (g.uid,))
         return jsonify(cur.fetchall())
 
 
@@ -393,8 +391,8 @@ def create_job():
     with db() as cur:
         cur.execute("""INSERT INTO jobs (owner_id, owner_name, trade, title, city, pay, hours, phone, cond,
                        job_type, no_exp, meals, housing, insurance, whatsapp)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""", vals)
-        return jsonify(id=cur.fetchone()["id"]), 201
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""", vals)
+        return jsonify(id=cur.lastrowid), 201
 
 
 @app.delete("/api/jobs/<int:job_id>")
@@ -416,7 +414,9 @@ def job_status(job_id):
     with db() as cur:
         cur.execute("UPDATE jobs SET status=%s WHERE id=%s AND owner_id=%s", (st, job_id, g.uid))
         if cur.rowcount == 0:
-            return jsonify(error="مش إعلانك"), 404
+            cur.execute("SELECT 1 FROM jobs WHERE id=%s AND owner_id=%s", (job_id, g.uid))
+            if not cur.fetchone():
+                return jsonify(error="مش إعلانك"), 404
     return jsonify(ok=True)
 
 
@@ -438,19 +438,19 @@ def apply(job_id):
     name, msg = clean(d, "name", 40), clean(d, "msg", 200, False)
     phone = valid_phone(clean(d, "phone", 15))
     with db() as cur:
-        cur.execute("SELECT owner_id::text AS o, status, title FROM jobs WHERE id=%s", (job_id,))
+        cur.execute("SELECT owner_id AS o, status, title FROM jobs WHERE id=%s", (job_id,))
         j = cur.fetchone()
         if not j or j["status"] != "open":
             return jsonify(error="الإعلان مش متاح"), 404
         if j["o"] == g.uid:
             return jsonify(error="مينفعش تتقدم على إعلانك"), 400
+        cur.execute("SELECT 1 FROM applications WHERE job_id=%s AND applicant_id=%s", (job_id, g.uid))
+        is_new = cur.fetchone() is None
         cur.execute("""INSERT INTO applications (job_id, applicant_id, name, phone, msg)
                        VALUES (%s,%s,%s,%s,%s)
-                       ON CONFLICT (job_id, applicant_id) DO UPDATE
-                       SET name=EXCLUDED.name, phone=EXCLUDED.phone, msg=EXCLUDED.msg
-                       RETURNING (xmax = 0) AS inserted""",
+                       ON DUPLICATE KEY UPDATE name=VALUES(name), phone=VALUES(phone), msg=VALUES(msg)""",
                     (job_id, g.uid, name, phone, msg))
-        if cur.fetchone()["inserted"]:  # إشعار لصاحب الإعلان عند أول تقديم فقط
+        if is_new:  # إشعار لصاحب الإعلان عند أول تقديم فقط
             cur.execute("INSERT INTO notifications (user_id, job_id, text) VALUES (%s,%s,%s)",
                         (j["o"], job_id, f"{name} قدّم على إعلانك: {j['title']}"[:200]))
     return jsonify(ok=True), 201
@@ -460,7 +460,7 @@ def apply(job_id):
 @auth("employer")
 def received_applications():
     with db() as cur:
-        cur.execute("""SELECT a.id, a.job_id AS "jobId", a.applicant_id::text AS "applicantId",
+        cur.execute("""SELECT a.id, a.job_id AS jobId, a.applicant_id AS applicantId,
                               a.name, a.phone, a.msg, a.status,
                               EXISTS(SELECT 1 FROM ratings r WHERE r.job_id=a.job_id
                                      AND r.from_id=j.owner_id AND r.to_id=a.applicant_id) AS rated
@@ -468,8 +468,8 @@ def received_applications():
                        WHERE j.owner_id=%s ORDER BY a.created_at DESC""", (g.uid,))
         rows = cur.fetchall()
         if request.args.get("seen"):
-            cur.execute("""UPDATE applications SET status='seen' WHERE status='sent' AND job_id IN
-                           (SELECT id FROM jobs WHERE owner_id=%s)""", (g.uid,))
+            cur.execute("""UPDATE applications a JOIN jobs j ON j.id=a.job_id
+                           SET a.status='seen' WHERE a.status='sent' AND j.owner_id=%s""", (g.uid,))
     return jsonify(rows)
 
 
@@ -480,10 +480,13 @@ def set_app_status(app_id):
     if st not in APP_STATUS:
         raise ValueError("حالة غير صحيحة")
     with db() as cur:
-        cur.execute("""UPDATE applications a SET status=%s FROM jobs j
-                       WHERE a.id=%s AND j.id=a.job_id AND j.owner_id=%s""", (st, app_id, g.uid))
+        cur.execute("""UPDATE applications a JOIN jobs j ON j.id=a.job_id
+                       SET a.status=%s WHERE a.id=%s AND j.owner_id=%s""", (st, app_id, g.uid))
         if cur.rowcount == 0:
-            return jsonify(error="غير مسموح"), 404
+            cur.execute("""SELECT 1 FROM applications a JOIN jobs j ON j.id=a.job_id
+                           WHERE a.id=%s AND j.owner_id=%s""", (app_id, g.uid))
+            if not cur.fetchone():
+                return jsonify(error="غير مسموح"), 404
     return jsonify(ok=True)
 
 
@@ -491,8 +494,8 @@ def set_app_status(app_id):
 @auth("seeker")
 def my_applications():
     with db() as cur:
-        cur.execute("""SELECT a.id, a.job_id AS "jobId", a.status, j.title, j.trade, j.owner_name AS owner,
-                              j.owner_id::text AS "ownerId",
+        cur.execute("""SELECT a.id, a.job_id AS jobId, a.status, j.title, j.trade, j.owner_name AS owner,
+                              j.owner_id AS ownerId,
                               CASE WHEN a.status='accepted' THEN j.phone END AS phone,
                               EXISTS(SELECT 1 FROM ratings r WHERE r.job_id=a.job_id
                                      AND r.from_id=a.applicant_id AND r.to_id=j.owner_id) AS rated
@@ -506,8 +509,8 @@ def my_applications():
 @auth()
 def list_notifications():
     with db() as cur:
-        cur.execute("""SELECT id, job_id AS "jobId", text, is_read AS read,
-                              EXTRACT(EPOCH FROM created_at)::bigint AS at
+        cur.execute("""SELECT id, job_id AS jobId, text, is_read AS `read`,
+                              UNIX_TIMESTAMP(created_at) AS at
                        FROM notifications WHERE user_id=%s ORDER BY created_at DESC LIMIT 20""", (g.uid,))
         items = cur.fetchall()
         cur.execute("SELECT COUNT(*) AS n FROM notifications WHERE user_id=%s AND NOT is_read", (g.uid,))
@@ -528,10 +531,10 @@ def read_notifications():
 @auth("employer")
 def list_workers():
     with db() as cur:
-        cur.execute("""SELECT w.user_id::text AS id, w.name, w.trade, w.exp, w.city, w.phone, w.bio,
-                              (SELECT ROUND(AVG(stars)::numeric,1)::float FROM ratings r WHERE r.to_id=w.user_id) AS rating,
-                              (SELECT COUNT(*) FROM ratings r WHERE r.to_id=w.user_id) AS "ratingN",
-                              EXISTS(SELECT 1 FROM photos p WHERE p.user_id=w.user_id) AS photo, w.whatsapp
+        cur.execute("""SELECT w.user_id AS id, w.name, w.trade, w.exp, w.city, w.phone, w.bio, w.whatsapp,
+                              (SELECT ROUND(AVG(stars),1) FROM ratings r WHERE r.to_id=w.user_id) AS rating,
+                              (SELECT COUNT(*) FROM ratings r WHERE r.to_id=w.user_id) AS ratingN,
+                              EXISTS(SELECT 1 FROM photos p WHERE p.user_id=w.user_id) AS photo
                        FROM workers w WHERE w.available ORDER BY w.updated_at DESC LIMIT 200""")
         return jsonify(cur.fetchall())
 
@@ -540,7 +543,9 @@ def list_workers():
 @auth("seeker")
 def get_profile():
     with db() as cur:
-        cur.execute("SELECT name, trade, exp, city, phone, whatsapp, bio, available, EXISTS(SELECT 1 FROM photos p WHERE p.user_id=workers.user_id) AS photo FROM workers WHERE user_id=%s", (g.uid,))
+        cur.execute("""SELECT w.name, w.trade, w.exp, w.city, w.phone, w.whatsapp, w.bio, w.available,
+                              EXISTS(SELECT 1 FROM photos p WHERE p.user_id=w.user_id) AS photo
+                       FROM workers w WHERE w.user_id=%s""", (g.uid,))
         p = cur.fetchone() or {}
         if p.get("whatsapp", "").startswith("20") and len(p["whatsapp"]) == 12:
             p["whatsapp"] = "0" + p["whatsapp"][2:]  # للعرض في الفورم
@@ -561,9 +566,9 @@ def put_profile():
     with db() as cur:
         cur.execute("""INSERT INTO workers (user_id, name, trade, exp, city, phone, whatsapp, bio, available)
                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                       ON CONFLICT (user_id) DO UPDATE SET name=EXCLUDED.name, trade=EXCLUDED.trade,
-                       exp=EXCLUDED.exp, city=EXCLUDED.city, phone=EXCLUDED.phone, whatsapp=EXCLUDED.whatsapp, bio=EXCLUDED.bio,
-                       available=EXCLUDED.available, updated_at=now()""", vals)
+                       ON DUPLICATE KEY UPDATE name=VALUES(name), trade=VALUES(trade),
+                       exp=VALUES(exp), city=VALUES(city), phone=VALUES(phone), whatsapp=VALUES(whatsapp),
+                       bio=VALUES(bio), available=VALUES(available)""", vals)
     return jsonify(ok=True)
 
 
@@ -585,7 +590,7 @@ def upload_photo():
         raise ValueError("نوع الصورة غير مدعوم")
     with db() as cur:
         cur.execute("""INSERT INTO photos (user_id, mime, data) VALUES (%s,%s,%s)
-                       ON CONFLICT (user_id) DO UPDATE SET mime=EXCLUDED.mime, data=EXCLUDED.data, updated_at=now()""",
+                       ON DUPLICATE KEY UPDATE mime=VALUES(mime), data=VALUES(data)""",
                     (g.uid, mime, data))
     return jsonify(ok=True), 201
 
@@ -629,7 +634,7 @@ def rate():
         if not cur.fetchone():
             return jsonify(error="التقييم متاح بعد قبول الطلب فقط"), 403
         cur.execute("""INSERT INTO ratings (job_id, from_id, to_id, stars, comment) VALUES (%s,%s,%s,%s,%s)
-                       ON CONFLICT (job_id, from_id, to_id) DO UPDATE SET stars=EXCLUDED.stars, comment=EXCLUDED.comment""",
+                       ON DUPLICATE KEY UPDATE stars=VALUES(stars), comment=VALUES(comment)""",
                     (job_id, g.uid, to_id, stars, comment))
     return jsonify(ok=True), 201
 
