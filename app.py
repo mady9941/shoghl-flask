@@ -218,15 +218,13 @@ def is_sequential_or_repeated(pw):
 
 
 def check_password(pw, username):
-    if not 8 <= len(pw) <= 128:
-        raise ValueError("الباسورد لازم يكون من 8 لـ 128 حرف")
-    if not re.search(r"[A-Za-z\u0600-\u06FF]", pw) or not re.search(r"\d", pw):
-        raise ValueError("الباسورد لازم فيه حروف وأرقام")
+    if not 6 <= len(pw) <= 128:
+        raise ValueError("الباسورد لازم يكون 6 حروف على الأقل")
     low = pw.lower()
-    if low in COMMON_PW or is_sequential_or_repeated(pw):
-        raise ValueError("الباسورد ده سهل التخمين، اختار واحد أقوى")
-    if len(username) >= 4 and username.lower().replace(" ", "") in low.replace(" ", ""):
-        raise ValueError("الباسورد مينفعش يحتوي على اسمك")
+    if low in COMMON_PW:
+        raise ValueError("الباسورد ده سهل التخمين، اختار واحد تاني")
+    if len(username) >= 4 and username.lower().replace(" ", "") == low.replace(" ", ""):
+        raise ValueError("الباسورد مينفعش يكون نفس اسمك بالظبط")
 
 
 _hits = {}
@@ -290,13 +288,16 @@ def auth_register():
     if not throttle():
         return jsonify(error="طلبات كتير، استنى شوية وجرّب تاني"), 429
     username, password = read_credentials()
+    role = (request.get_json(silent=True) or {}).get("role")
+    if role not in ("seeker", "employer", None):
+        raise ValueError("نوع الحساب غير صحيح")
     with db() as cur:
         # الأسماء ممكن تتكرر، بس مينفعش نفس الاسم + نفس الباسورد (علشان الدخول ميتلخبطش)
         cur.execute("SELECT pw_hash FROM users WHERE lower(username)=lower(%s) LIMIT 20", (username,))
         if any(r["pw_hash"] and check_password_hash(r["pw_hash"], password) for r in cur.fetchall()):
             return jsonify(error="الباسورد ده مش متاح مع الاسم ده، اختار باسورد تاني"), 409
-        cur.execute("INSERT INTO users (username, pw_hash) VALUES (%s,%s) RETURNING id::text AS id",
-                    (username, generate_password_hash(password, method="scrypt")))
+        cur.execute("INSERT INTO users (username, pw_hash, role) VALUES (%s,%s,%s) RETURNING id::text AS id",
+                    (username, generate_password_hash(password, method="scrypt"), role))
         token = new_session(cur, cur.fetchone()["id"])
     return jsonify(token=token), 201
 
