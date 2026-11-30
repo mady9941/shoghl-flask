@@ -107,7 +107,7 @@ def auth(role=None):
             if not h.startswith("Bearer "):
                 return jsonify(error="سجّل دخولك الأول"), 401
             with db() as cur:
-                cur.execute("""SELECT u.id::text AS id, u.role, u.username FROM sessions s
+                cur.execute("""SELECT u.id::text AS id, u.role, u.username, u.is_admin FROM sessions s
                                JOIN users u ON u.id=s.user_id
                                WHERE s.token_hash=%s AND s.expires_at>now()""", (hash_token(h[7:]),))
                 u = cur.fetchone()
@@ -115,10 +115,20 @@ def auth(role=None):
                 return jsonify(error="سجّل دخولك الأول"), 401
             if role and u["role"] != role:
                 return jsonify(error="الإجراء ده مش متاح لنوع حسابك"), 403
-            g.uid, g.role, g.username = u["id"], u["role"], u["username"]
+            g.uid, g.role, g.username, g.is_admin = u["id"], u["role"], u["username"], bool(u["is_admin"])
             return f(*args, **kw)
         return w
     return deco
+
+
+def require_admin(f):
+    @auth()
+    @wraps(f)
+    def w(*args, **kw):
+        if not g.is_admin:
+            return jsonify(error="للإدارة بس"), 403
+        return f(*args, **kw)
+    return w
 
 
 def clean(data, field, maxlen, required=True):
@@ -130,7 +140,16 @@ def clean(data, field, maxlen, required=True):
     return v
 
 
+_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+
+
+def normalize_digits(p):
+    """يحوّل الأرقام العربية/الفارسية (٠١٢...) لأرقام إنجليزية قبل أي تحقق."""
+    return str(p).translate(_AR_DIGITS)
+
+
 def valid_phone(p):
+    p = normalize_digits(p)
     if not re.fullmatch(r"\+?[0-9]{8,15}", p):
         raise ValueError("رقم الموبايل غير صحيح")
     return p
@@ -138,7 +157,7 @@ def valid_phone(p):
 
 def wa_number(p):
     """يحوّل رقم الواتساب لصيغة دولية بدون + (مثال: 201012345678)."""
-    p = re.sub(r"[\s\-()+]", "", str(p))
+    p = re.sub(r"[\s\-()+]", "", normalize_digits(p))
     if p.startswith("00"):
         p = p[2:]
     elif p.startswith("0") and len(p) == 11:
@@ -344,7 +363,7 @@ def me():
     with db() as cur:
         cur.execute("SELECT EXISTS(SELECT 1 FROM workers WHERE user_id=%s) AS p", (g.uid,))
         has = cur.fetchone()["p"]
-    return jsonify(id=g.uid, name=g.username, role=g.role, hasProfile=has)
+    return jsonify(id=g.uid, name=g.username, role=g.role, hasProfile=has, isAdmin=g.is_admin)
 
 
 @app.put("/api/role")
@@ -462,10 +481,11 @@ def apply(job_id):
 def received_applications():
     with db() as cur:
         cur.execute("""SELECT a.id, a.job_id AS "jobId", a.applicant_id::text AS "applicantId",
-                              a.name, a.phone, a.msg, a.status,
+                              a.name, a.phone, a.msg, a.status, w.whatsapp,
                               EXISTS(SELECT 1 FROM ratings r WHERE r.job_id=a.job_id
                                      AND r.from_id=j.owner_id AND r.to_id=a.applicant_id) AS rated
                        FROM applications a JOIN jobs j ON j.id=a.job_id
+                       LEFT JOIN workers w ON w.user_id=a.applicant_id
                        WHERE j.owner_id=%s ORDER BY a.created_at DESC""", (g.uid,))
         rows = cur.fetchall()
         if request.args.get("seen"):
@@ -482,9 +502,16 @@ def set_app_status(app_id):
         raise ValueError("حالة غير صحيحة")
     with db() as cur:
         cur.execute("""UPDATE applications a SET status=%s FROM jobs j
-                       WHERE a.id=%s AND j.id=a.job_id AND j.owner_id=%s""", (st, app_id, g.uid))
-        if cur.rowcount == 0:
+                       WHERE a.id=%s AND j.id=a.job_id AND j.owner_id=%s
+                       RETURNING a.applicant_id::text AS applicant_id, j.id AS job_id, j.title, j.city, j.pay""",
+                    (st, app_id, g.uid))
+        row = cur.fetchone()
+        if not row:
             return jsonify(error="غير مسموح"), 404
+        if st == "accepted":
+            text = f"🎉 تم قبولك في: {row['title']} — {row['city']} — {row['pay']}"
+            cur.execute("INSERT INTO notifications (user_id, job_id, text) VALUES (%s,%s,%s)",
+                        (row["applicant_id"], row["job_id"], text[:200]))
     return jsonify(ok=True)
 
 
@@ -644,10 +671,73 @@ def report():
     t = d.get("type")
     if t not in ("job", "worker"):
         raise ValueError("نوع البلاغ غير صحيح")
+    target_id = clean(d, "id", 40)
+    reason = clean(d, "reason", 200)
     with db() as cur:
         cur.execute("INSERT INTO reports (reporter_id, target_type, target_id, reason) VALUES (%s,%s,%s,%s)",
-                    (g.uid, t, clean(d, "id", 40), clean(d, "reason", 200)))
+                    (g.uid, t, target_id, reason))
+        cur.execute("SELECT id FROM users WHERE is_admin")
+        admins = cur.fetchall()
+        label = "إعلان" if t == "job" else "عامل"
+        text = f"🚩 بلاغ جديد على {label} #{target_id}: {reason}"[:200]
+        for a in admins:
+            cur.execute("INSERT INTO notifications (user_id, text) VALUES (%s,%s)", (a["id"], text))
     return jsonify(ok=True), 201
+
+
+# ---------------- الإدارة ----------------
+@app.get("/api/admin/jobs")
+@require_admin
+def admin_jobs():
+    with db() as cur:
+        cur.execute("""SELECT id, owner_name AS owner, trade, title, city, status, created_at
+                       FROM jobs ORDER BY created_at DESC LIMIT 500""")
+        return jsonify(cur.fetchall())
+
+
+@app.delete("/api/admin/jobs/<int:job_id>")
+@require_admin
+def admin_delete_job(job_id):
+    with db() as cur:
+        cur.execute("DELETE FROM jobs WHERE id=%s", (job_id,))
+    return jsonify(ok=True)
+
+
+@app.get("/api/admin/workers")
+@require_admin
+def admin_workers():
+    with db() as cur:
+        cur.execute("""SELECT user_id::text AS id, name, trade, city, phone, updated_at
+                       FROM workers ORDER BY updated_at DESC LIMIT 500""")
+        return jsonify(cur.fetchall())
+
+
+@app.delete("/api/admin/workers/<uuid:user_id>")
+@require_admin
+def admin_delete_worker(user_id):
+    with db() as cur:
+        cur.execute("DELETE FROM workers WHERE user_id=%s", (str(user_id),))
+        cur.execute("DELETE FROM photos WHERE user_id=%s", (str(user_id),))
+    return jsonify(ok=True)
+
+
+@app.get("/api/admin/reports")
+@require_admin
+def admin_reports():
+    with db() as cur:
+        cur.execute("""SELECT r.id, r.target_type AS type, r.target_id AS target, r.reason,
+                              r.created_at, u.username AS reporter
+                       FROM reports r JOIN users u ON u.id=r.reporter_id
+                       ORDER BY r.created_at DESC LIMIT 300""")
+        return jsonify(cur.fetchall())
+
+
+@app.delete("/api/admin/reports/<int:report_id>")
+@require_admin
+def admin_dismiss_report(report_id):
+    with db() as cur:
+        cur.execute("DELETE FROM reports WHERE id=%s", (report_id,))
+    return jsonify(ok=True)
 
 
 if __name__ == "__main__":
